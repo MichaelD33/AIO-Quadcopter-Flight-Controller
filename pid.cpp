@@ -194,6 +194,7 @@ void computePids(){
 
 void resetPids(){
 
+   // reset the integral terms while the throttle is low (on the ground)
    if(chThrottle() < 10){    
       errorSum.x = 0;
       errorSum.y = 0;
@@ -202,18 +203,31 @@ void resetPids(){
       rateIntegral.x = 0;
       rateIntegral.y = 0;
       rateIntegral.z = 0;
-      
-    }else if(armingState() != lastArmingState()){
-    //reset the integral term when the quadcopter is armed
-      errorSum.x = 0;
-      errorSum.y = 0;
-      errorSum.z = 0;
-      
-      rateIntegral.x = 0;
-      rateIntegral.y = 0;
-      rateIntegral.z = 0;
-  }
+    }
        
+}
+
+/*  Called once on the disarmed -> armed transition, before the first computePids() of the flight.
+    Clears integrals left over from the previous flight and seeds the derivative history with the
+    current gyro rate/angle so the first D-term isn't computed against stale values.  */
+void armPids(){
+    errorSum.x = 0;
+    errorSum.y = 0;
+    errorSum.z = 0;
+
+    rateIntegral.x = 0;
+    rateIntegral.y = 0;
+    rateIntegral.z = 0;
+
+    axis_float_t rates = imu_rates();
+    previousRate.x = rates.x;
+    previousRate.y = rates.y;
+    previousRate.z = rates.z;
+
+    axis_float_t angles = imu_angles();
+    lastAngle.x = angles.x;
+    lastAngle.y = angles.y;
+    lastAngle.z = angles.z;
 }
 
 int_pwmOut motorPwmOut(){

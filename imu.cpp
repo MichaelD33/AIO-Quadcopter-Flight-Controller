@@ -47,6 +47,9 @@ axis_float_t angle;
 // axis_float_t rate;
 axis_float_t virtualRate;
 
+bool imuSampleReceived = false;   // true once at least one DMP packet has been read
+unsigned long lastImuSampleMs = 0;
+
 
 
 // ================================================================
@@ -65,6 +68,12 @@ void initIMU(){
 
    #ifdef I2C_FASTMODE
      Wire.setClock(400000); // 400kHz I2C clock. Comment this line if microcontroller does not support 400kHz
+   #endif
+
+   #if defined(WIRE_HAS_TIMEOUT)
+     // Without this, the AVR Wire library busy-waits forever on a stuck bus, freezing the loop
+     // with the motors latched at their last PWM value.
+     Wire.setWireTimeout(I2C_TIMEOUT_US, true);
    #endif
 
    #ifdef PRINT_SERIALDATA
@@ -145,17 +154,11 @@ void readIMU(){
 
   if (!dmpReady) return;
 
-      // wait for MPU interrupt or extra packet(s) available
+      // wait for MPU interrupt or extra packet(s) available — bounded, so a dead IMU can't hang the loop
+      // (on timeout, fall through and poll the MPU's status registers directly)
+      unsigned long waitStart = micros();
       while (!mpuInterrupt && fifoCount < packetSize) {
-          
-          /*
-
-          other program behavior stuff here...
-          
-          test in between other stuff to see if mpuInterrupt is true, and if so, "break;" from the loop to process MPU data           
-
-           */
-
+          if ((micros() - waitStart) > IMU_WAIT_TIMEOUT_US) break;
       }
   
       // reset interrupt flag and get INT_STATUS byte
@@ -177,7 +180,11 @@ void readIMU(){
       // otherwise, check for DMP data ready interrupt (this should happen frequently)
       } else if (mpuIntStatus & 0x02) {
           // wait for correct available data length, should be a VERY short wait
-          while (fifoCount < packetSize) fifoCount = mpu.getFIFOCount();
+          waitStart = micros();
+          while (fifoCount < packetSize) {
+              if ((micros() - waitStart) > IMU_WAIT_TIMEOUT_US) return;  // no data: leave the sample stale (see imuHealthy())
+              fifoCount = mpu.getFIFOCount();
+          }
   
           // read a packet from FIFO
           mpu.getFIFOBytes(fifoBuffer, packetSize);
@@ -206,6 +213,9 @@ void readIMU(){
           virtualRate.y = (rateArray[0]/sqrt(2) + rateArray[1]/sqrt(2));
           virtualRate.z = rateArray[2];
 
+          imuSampleReceived = true;
+          lastImuSampleMs = millis();
+
           
           #ifdef PRINT_SERIALDATA         
             if(chAux2() == 2){ 
@@ -227,6 +237,12 @@ void readIMU(){
 
       }
 
+}
+
+/*  True if the DMP initialised and a fresh sample was read within IMU_TIMEOUT_MS.
+    The flight loop must not fly on stale (or never-initialised) IMU data.  */
+bool imuHealthy() {
+  return dmpReady && imuSampleReceived && (millis() - lastImuSampleMs) <= IMU_TIMEOUT_MS;
 }
 
 axis_float_t imu_angles() {
