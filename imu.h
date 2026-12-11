@@ -7,6 +7,7 @@
 
 void initIMU();
 void readIMU();
+bool imuHealthy();
 
 axis_float_t imu_rates();
 axis_float_t imu_angles();

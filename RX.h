@@ -2,6 +2,9 @@
 #ifndef RX_h
 #define RX_h
 
+/* failsafeState() return values (0 = OK). SBUS_SIGNAL_FAILSAFE (0x03) is defined in SBUS.h. */
+#define RX_FAILSAFE_TIMEOUT 0x04  // no valid SBUS frame received within RX_TIMEOUT_MS (or none yet)
+
 void initSbus();
 void readRx();
 

@@ -115,12 +115,23 @@ void loop() {
     lastStart = indexTime;
 
    /*     ** PROGRAM START CONTINGENCY **       */
-   if(failsafeState() == 0){
+   // fly only on a live receiver link and fresh IMU data
+   if(failsafeState() == 0 && imuHealthy()){
       switch(chAux1()){
         case 0: //if the arm switch is set to 0, do not enable the quadcopter
           armState = false; break;
 
         case 1: //if the arm  switch is set to 1, start the PID calculation
+
+          if(armState == false){
+            /*      ** ARMING **      */
+            // Refuse to arm unless the throttle is low. This covers flipping the switch with the
+            // throttle up, powering on with the switch already armed, and the link returning after a failsafe.
+            if(chThrottle() > ARM_THROTTLE_MAX){
+              break;  // armState stays false -> motors are written to 0 below
+            }
+            armPids();  // clear integrals / derivative history left over from the previous flight
+          }
 
           /*      ** PID TIMING **      */         
           while((micros() - pidEndTime) < SAMPLETIME){
@@ -155,20 +166,12 @@ void loop() {
           armState = false; break; 
       }
     
-    }else if(failsafeState() != 0){
-    
-    //turn motors off if failsafe is triggered
-    #ifdef PRINT_SERIALDATA
-      Serial.print(failsafeState());
-    #endif
-    
-    armState = false;
-    
     }else{
     
-    //turn motors off if something else happens
+    //turn motors off if the RX failsafe is triggered or the IMU data is stale
     #ifdef PRINT_SERIALDATA
       Serial.print(failsafeState());
+      Serial.print(imuHealthy() ? "" : " IMU");
     #endif
     
     armState = false;

@@ -24,6 +24,7 @@ int_pwmOut motorPwmOut();
 
 void initPids();
 void resetPids();
+void armPids();
 void computePids();
 
 #endif

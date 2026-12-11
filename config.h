@@ -34,15 +34,24 @@
 //  SET QUADCOPTER ROATATIONAL RATE
     #define RC_RATES 400 // Maximum rotation: 90 degrees (in order to prevent the device from flipping over)
 
+//  ARMING / FAILSAFE
+    #define ARM_THROTTLE_MAX 10   // throttle (after mapping to ESC_MIN..ESC_MAX) must be at or below this to arm
+    #define RX_TIMEOUT_MS 100     // disarm if no valid SBUS frame has been received for this long
+
 /* ———————————————————————————————————————————————PROGRAM CONFIGURATION———————————————————————————————————————————————— */
 
-    #define SAMPLETIME 5000 //define loop sample time at a frequency of 10000µs
+    #define SAMPLETIME 5000 //loop sample time in µs (5000µs = 200Hz)
     #define SAMPLETIME_S 0.005
     
 /* ———————————————————————————————————————————INERTIAL MEASURMENT UNIT CONFIGURATION—————————————————————————————————————————— */
 
      //  I2C communication settings
      #define I2C_FASTMODE
+     #define I2C_TIMEOUT_US 3000       // abort a stuck I2C transaction after this long (needs an AVR core with Wire.setWireTimeout)
+
+     //  IMU health monitoring
+     #define IMU_WAIT_TIMEOUT_US 10000 // longest time readIMU() will wait for the MPU's data-ready interrupt or FIFO data
+     #define IMU_TIMEOUT_MS 50         // disarm if no fresh IMU sample has been read for this long
 
       // Configuring IMU offsets for the MPU6050
 
@@ -80,7 +89,7 @@ typedef struct {
 } axis_int16_t;
 
 typedef struct {
-  int16_t x, y, z;
+  int32_t x, y, z;
 } axis_int32_t;
 
 typedef struct {
@@ -91,7 +100,7 @@ typedef struct {
   int16_t one, two, three, four;
 } int_pwmOut;
 
-void writeMotor(int, float);
+void writeMotor(int, int);
 int armingState();
 int lastArmingState();
 
